@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Enhanced theme styling with gradients and better input visibility */
+:root {
+  --color-inputBg: #1E293B;
+  --color-inputText: #F8FAFC;
+  --color-inputPlaceholder: #94A3B8;
+}
+
+body {
+  background: var(--theme-gradient, linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #334155 100%));
+  min-height: 100vh;
+  background-attachment: fixed;
+}
+
+/* Special styling for liquid-ether theme */
+body[data-theme="liquid-ether"] {
+  background: #000000;
+}
+
+/* Enhanced input styling for better visibility */
+input[type="text"], 
+input[type="email"], 
+input[type="password"], 
+textarea {
+  background-color: var(--color-inputBg) !important;
+  color: var(--color-inputText) !important;
+  border: 2px solid var(--color-border) !important;
+  transition: all 0.3s ease !important;
+}
+
+input[type="text"]:focus, 
+input[type="email"]:focus, 
+input[type="password"]:focus, 
+textarea:focus {
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1) !important;
+  outline: none !important;
+}
+
+input::placeholder {
+  color: var(--color-inputPlaceholder) !important;
+  opacity: 0.8 !important;
+}
+
+/* Doodle animations */
+@keyframes float {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(5deg); }
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.doodle-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.doodle-bounce {
+  animation: bounce 2s ease-in-out infinite;
+}
+
+.doodle-spin {
+  animation: spin 4s linear infinite;
+}
+
+/* Gradient text effect */
+.gradient-text {
+  background: linear-gradient(45deg, var(--color-primary), var(--color-accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Enhanced button styling */
+.btn-primary {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  border: none;
+  color: white;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+}
+
+.btn-primary:active {
+  transform: translateY(0px);
+}
+
+/* Card styling with gradients */
+.card-gradient {
+  background: var(--theme-gradient);
+  border: 1px solid var(--color-border);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
