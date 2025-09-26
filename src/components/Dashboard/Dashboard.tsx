@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Plus, Clock, Target, TrendingUp, Award } from 'lucide-react';
+import { Play, Plus, Clock, Target, TrendingUp, Edit3, Trash2 } from 'lucide-react';
 import { useStudySessions } from '../../hooks/useStudySessions';
 import { useSubjects } from '../../hooks/useSubjects';
-import { format, startOfDay, subDays } from 'date-fns';
+import { useAuth } from '../../contexts/AuthContext';
+import { startOfDay, subDays } from 'date-fns';
 import toast from 'react-hot-toast';
 
 const motivationalQuotes = [
@@ -16,11 +17,13 @@ const motivationalQuotes = [
 
 const Dashboard: React.FC = () => {
   const { sessions, activeSession, startSession } = useStudySessions();
-  const { subjects, addSubject } = useSubjects();
+  const { subjects, addSubject, updateSubject, deleteSubject } = useSubjects();
+  const { user } = useAuth();
   const [currentQuote, setCurrentQuote] = useState(0);
   const [showAddSubject, setShowAddSubject] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectColor, setNewSubjectColor] = useState('#3B82F6');
+  const [editingSubject, setEditingSubject] = useState<{id: string, name: string, color: string} | null>(null);
 
   // Rotate quotes every 10 seconds
   useEffect(() => {
@@ -61,6 +64,31 @@ const Dashboard: React.FC = () => {
     setShowAddSubject(false);
   };
 
+  const handleEditSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSubject || !editingSubject.name.trim()) return;
+
+    await updateSubject(editingSubject.id, {
+      name: editingSubject.name.trim(),
+      color: editingSubject.color
+    });
+    setEditingSubject(null);
+  };
+
+  const handleDeleteSubject = async (subjectId: string) => {
+    if (window.confirm('Are you sure you want to delete this subject? This action cannot be undone.')) {
+      await deleteSubject(subjectId);
+    }
+  };
+
+  const openEditModal = (subject: any) => {
+    setEditingSubject({
+      id: subject.id,
+      name: subject.name,
+      color: subject.color
+    });
+  };
+
   const formatDuration = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
@@ -76,7 +104,7 @@ const Dashboard: React.FC = () => {
         className="text-center"
       >
         <h1 className="text-4xl font-bold text-[var(--color-text)] mb-4">
-          Welcome to StudyFlow
+          Welcome {user?.user_metadata?.full_name ? user.user_metadata.full_name.split(' ')[0] : 'back'}, what's your plan today?
         </h1>
         <motion.div
           key={currentQuote}
@@ -173,6 +201,24 @@ const Dashboard: React.FC = () => {
                     {subject.name}
                   </h3>
                 </div>
+                <div className="flex items-center space-x-2">
+                  <motion.button
+                    onClick={() => openEditModal(subject)}
+                    className="p-2 text-[var(--color-textSecondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 rounded-lg transition-all duration-200"
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </motion.button>
+                  <motion.button
+                    onClick={() => handleDeleteSubject(subject.id)}
+                    className="p-2 text-[var(--color-textSecondary)] hover:text-[var(--color-error)] hover:bg-[var(--color-error)]/10 rounded-lg transition-all duration-200"
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </motion.button>
+                </div>
               </div>
               <motion.button
                 onClick={() => handleStartSession(subject.id)}
@@ -244,6 +290,68 @@ const Dashboard: React.FC = () => {
                   className="flex-1 py-2 px-4 bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] text-white rounded-xl hover:shadow-md transition-all duration-200"
                 >
                   Add Subject
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </motion.div>
+      )}
+
+      {/* Edit Subject Modal */}
+      {editingSubject && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => setEditingSubject(null)}
+        >
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-xl font-semibold text-[var(--color-text)] mb-4">
+              Edit Subject
+            </h3>
+            <form onSubmit={handleEditSubject} className="space-y-4">
+              <div>
+                <label className="block text-[var(--color-text)] text-sm font-medium mb-2">
+                  Subject Name
+                </label>
+                <input
+                  type="text"
+                  value={editingSubject.name}
+                  onChange={(e) => setEditingSubject({...editingSubject, name: e.target.value})}
+                  className="w-full px-4 py-2 bg-[var(--color-background)] border border-[var(--color-border)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-textSecondary)] focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all duration-200"
+                  placeholder="e.g., Mathematics"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-[var(--color-text)] text-sm font-medium mb-2">
+                  Color
+                </label>
+                <input
+                  type="color"
+                  value={editingSubject.color}
+                  onChange={(e) => setEditingSubject({...editingSubject, color: e.target.value})}
+                  className="w-full h-10 bg-[var(--color-background)] border border-[var(--color-border)] rounded-xl cursor-pointer"
+                />
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingSubject(null)}
+                  className="flex-1 py-2 px-4 border border-[var(--color-border)] text-[var(--color-textSecondary)] rounded-xl hover:bg-[var(--color-surface)] transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 px-4 bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] text-white rounded-xl hover:shadow-md transition-all duration-200"
+                >
+                  Save Changes
                 </button>
               </div>
             </form>

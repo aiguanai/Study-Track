@@ -26,6 +26,28 @@ const Analytics: React.FC = () => {
   const [timeRange, setTimeRange] = useState<'week' | 'month' | 'year'>('week');
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
 
+  // Debug logging
+  console.log('Analytics Debug:', {
+    totalSessions: sessions.length,
+    sessions: sessions.map(s => ({
+      id: s.id,
+      session_type: s.session_type,
+      start_time: s.start_time,
+      duration: s.duration,
+      subject_id: s.subject_id
+    })),
+    subjects: subjects.length,
+    manualSessions: sessions.filter(s => s.session_type === 'manual').length,
+    automaticSessions: sessions.filter(s => s.session_type === 'stopwatch').length
+  });
+
+  // Display debug info in UI when no sessions are found
+  const debugInfo = sessions.length === 0 ? (
+    <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded mb-4">
+      <strong>Debug Info:</strong> No sessions found. Check browser console for detailed logs.
+    </div>
+  ) : null;
+
   // Filter sessions based on time range and subject
   const filteredSessions = useMemo(() => {
     const now = new Date();
@@ -71,11 +93,21 @@ const Analytics: React.FC = () => {
         return total + (session.duration / 60);
       }, 0);
 
+      const manualMinutes = daySessions
+        .filter(session => session.session_type === 'manual')
+        .reduce((total, session) => total + (session.duration / 60), 0);
+      
+      const automaticMinutes = daySessions
+        .filter(session => session.session_type === 'stopwatch')
+        .reduce((total, session) => total + (session.duration / 60), 0);
+
       return {
         date: format(day, timeRange === 'year' ? 'MMM' : 'MMM dd'),
         minutes: Math.round(totalMinutes),
         hours: Math.round(totalMinutes / 60 * 10) / 10,
         sessions: daySessions.length,
+        manualMinutes: Math.round(manualMinutes),
+        automaticMinutes: Math.round(automaticMinutes),
       };
     });
   }, [filteredSessions, timeRange]);
@@ -103,6 +135,12 @@ const Analytics: React.FC = () => {
   const totalStudyTime = filteredSessions.reduce((total, session) => total + session.duration, 0);
   const totalSessions = filteredSessions.length;
   const averageSessionTime = totalSessions > 0 ? totalStudyTime / totalSessions : 0;
+  
+  // Calculate session type breakdown
+  const manualSessions = filteredSessions.filter(session => session.session_type === 'manual');
+  const automaticSessions = filteredSessions.filter(session => session.session_type === 'stopwatch');
+  const manualStudyTime = manualSessions.reduce((total, session) => total + session.duration, 0);
+  const automaticStudyTime = automaticSessions.reduce((total, session) => total + session.duration, 0);
 
   const handleExportData = () => {
     const data = {
@@ -110,6 +148,14 @@ const Analytics: React.FC = () => {
       totalStudyTime: Math.round(totalStudyTime / 3600 * 10) / 10,
       totalSessions,
       averageSessionTime: Math.round(averageSessionTime / 60),
+      sessionTypeBreakdown: {
+        manualSessions: manualSessions.length,
+        automaticSessions: automaticSessions.length,
+        manualStudyTime: Math.round(manualStudyTime / 3600 * 10) / 10,
+        automaticStudyTime: Math.round(automaticStudyTime / 3600 * 10) / 10,
+        manualPercentage: totalStudyTime > 0 ? Math.round((manualStudyTime / totalStudyTime) * 100) : 0,
+        automaticPercentage: totalStudyTime > 0 ? Math.round((automaticStudyTime / totalStudyTime) * 100) : 0,
+      },
       dailyData,
       subjectData,
       sessions: filteredSessions.map(session => ({
@@ -142,6 +188,7 @@ const Analytics: React.FC = () => {
 
   return (
     <div className="p-6 space-y-8">
+      {debugInfo}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -222,6 +269,54 @@ const Analytics: React.FC = () => {
         />
       </div>
 
+      {/* Session Type Breakdown */}
+      {totalSessions > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-[var(--color-surface)]/60 backdrop-blur-sm border border-[var(--color-border)] rounded-2xl p-6"
+        >
+          <h3 className="text-xl font-semibold text-[var(--color-text)] mb-6">Session Type Breakdown</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-[var(--color-background)]/50 border border-[var(--color-border)] rounded-xl p-4">
+              <div className="flex items-center space-x-3 mb-3">
+                <div className="w-4 h-4 rounded-full bg-[var(--color-primary)]" />
+                <h4 className="font-semibold text-[var(--color-text)]">Timer Sessions</h4>
+              </div>
+              <div className="space-y-2">
+                <p className="text-2xl font-bold text-[var(--color-primary)]">
+                  {automaticSessions.length}
+                </p>
+                <p className="text-sm text-[var(--color-textSecondary)]">
+                  {formatDuration(automaticStudyTime)} total time
+                </p>
+                <p className="text-xs text-[var(--color-textSecondary)]">
+                  {totalStudyTime > 0 ? Math.round((automaticStudyTime / totalStudyTime) * 100) : 0}% of total study time
+                </p>
+              </div>
+            </div>
+            
+            <div className="bg-[var(--color-background)]/50 border border-[var(--color-border)] rounded-xl p-4">
+              <div className="flex items-center space-x-3 mb-3">
+                <div className="w-4 h-4 rounded-full bg-[var(--color-accent)]" />
+                <h4 className="font-semibold text-[var(--color-text)]">Manual Sessions</h4>
+              </div>
+              <div className="space-y-2">
+                <p className="text-2xl font-bold text-[var(--color-accent)]">
+                  {manualSessions.length}
+                </p>
+                <p className="text-sm text-[var(--color-textSecondary)]">
+                  {formatDuration(manualStudyTime)} total time
+                </p>
+                <p className="text-xs text-[var(--color-textSecondary)]">
+                  {totalStudyTime > 0 ? Math.round((manualStudyTime / totalStudyTime) * 100) : 0}% of total study time
+                </p>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Daily Study Time Chart */}
@@ -231,6 +326,16 @@ const Analytics: React.FC = () => {
           className="bg-[var(--color-surface)]/60 backdrop-blur-sm border border-[var(--color-border)] rounded-2xl p-6"
         >
           <h3 className="text-xl font-semibold text-[var(--color-text)] mb-6">Daily Study Time</h3>
+          <div className="flex items-center space-x-4 mb-4">
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-[var(--color-primary)]" />
+              <span className="text-sm text-[var(--color-text)]">Timer Sessions</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-[var(--color-accent)]" />
+              <span className="text-sm text-[var(--color-text)]">Manual Sessions</span>
+            </div>
+          </div>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={dailyData}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -243,8 +348,14 @@ const Analytics: React.FC = () => {
                   borderRadius: '12px',
                   color: 'var(--color-text)',
                 }}
+                formatter={(value, name) => [
+                  `${value} minutes`,
+                  name === 'automaticMinutes' ? 'Timer Sessions' : 'Manual Sessions'
+                ]}
+                labelFormatter={(label) => `Date: ${label}`}
               />
-              <Bar dataKey="minutes" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="automaticMinutes" stackId="sessions" fill="var(--color-primary)" radius={[0, 0, 0, 0]} />
+              <Bar dataKey="manualMinutes" stackId="sessions" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </motion.div>

@@ -44,11 +44,18 @@ export function useStudySessions() {
 
       if (error) throw error;
 
+      console.log('Fetched sessions from database:', data);
       setSessions(data || []);
       
       // Find active session
       const active = data?.find(session => session.is_active);
       setActiveSession(active || null);
+      
+      console.log('Sessions state updated:', {
+        total: data?.length || 0,
+        manual: data?.filter(s => s.session_type === 'manual').length || 0,
+        automatic: data?.filter(s => s.session_type === 'stopwatch').length || 0
+      });
     } catch (error) {
       console.error('Error fetching sessions:', error);
       toast.error('Failed to load study sessions');
@@ -156,25 +163,36 @@ export function useStudySessions() {
   }) => {
     if (!user) return;
 
+    console.log('Adding manual session:', sessionData);
+
     try {
       const startTime = new Date(sessionData.start_time);
       const endTime = new Date(sessionData.end_time);
       const duration = Math.floor((endTime.getTime() - startTime.getTime()) / 1000);
 
-      const { error } = await supabase
+      console.log('Manual session calculated duration:', duration, 'seconds');
+
+      const sessionInsert = {
+        user_id: user.id,
+        subject_id: sessionData.subject_id,
+        start_time: sessionData.start_time,
+        end_time: sessionData.end_time,
+        duration,
+        notes: sessionData.notes || '',
+        session_type: 'manual',
+        is_active: false,
+      };
+
+      console.log('Inserting manual session:', sessionInsert);
+
+      const { data, error } = await supabase
         .from('study_sessions')
-        .insert({
-          user_id: user.id,
-          subject_id: sessionData.subject_id,
-          start_time: sessionData.start_time,
-          end_time: sessionData.end_time,
-          duration,
-          notes: sessionData.notes || '',
-          session_type: 'manual',
-          is_active: false,
-        });
+        .insert(sessionInsert)
+        .select();
 
       if (error) throw error;
+
+      console.log('Manual session inserted successfully:', data);
 
       await fetchSessions();
       

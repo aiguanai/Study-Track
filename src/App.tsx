@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
-import Navigation from './components/Layout/Navigation';
+import TopNavigation from './components/Layout/TopNavigation';
 import AuthForm from './components/Auth/AuthForm';
 import ThemeBackgroundSelector from './components/ThemeBackgrounds/ThemeBackgroundSelector';
 import HomePage from './pages/HomePage';
@@ -15,6 +15,7 @@ import TodoPage from './pages/TodoPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import JournalPage from './pages/JournalPage';
 import SettingsPage from './pages/SettingsPage';
+import DatabaseTest from './components/Debug/DatabaseTest';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -74,13 +75,13 @@ function AppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[var(--color-background)] via-[var(--color-surface)]/20 to-[var(--color-background)] flex relative">
+    <div className="min-h-screen bg-gradient-to-br from-[var(--color-background)] via-[var(--color-surface)]/20 to-[var(--color-background)] relative">
       {/* Dynamic background based on theme */}
       <ThemeBackgroundSelector />
       
-      <Navigation />
+      <TopNavigation />
       
-      <main className="flex-1 ml-64 overflow-y-auto relative z-20">
+      <main className="pt-16 overflow-y-auto relative z-20">
         <div className="min-h-screen p-6">
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -91,6 +92,7 @@ function AppContent() {
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/journal" element={<JournalPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/debug" element={<DatabaseTest />} />
           </Routes>
         </div>
       </main>
