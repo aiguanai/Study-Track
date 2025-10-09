@@ -13,6 +13,9 @@ export interface StudySession {
   notes: string;
   session_type: 'stopwatch' | 'manual';
   is_active: boolean;
+  is_paused?: boolean;
+  paused_at?: string | null;
+  accumulated_duration?: number;
   created_at: string;
   subject?: {
     name: string;
@@ -47,8 +50,31 @@ export function useStudySessions() {
       console.log('Fetched sessions from database:', data);
       setSessions(data || []);
       
-      // Find active session
-      const active = data?.find(session => session.is_active);
+      // Find active session (including paused sessions)
+      let active = data?.find(session => session.is_active);
+      
+      // Check for paused sessions in localStorage
+      if (!active) {
+        for (const session of data || []) {
+          const pausedData = localStorage.getItem(`paused_session_${session.id}`);
+          if (pausedData) {
+            try {
+              const pauseInfo = JSON.parse(pausedData);
+              active = {
+                ...session,
+                is_paused: true,
+                paused_at: pauseInfo.paused_at,
+                accumulated_duration: pauseInfo.accumulated_duration,
+              };
+              break;
+            } catch (e) {
+              // Invalid data, remove it
+              localStorage.removeItem(`paused_session_${session.id}`);
+            }
+          }
+        }
+      }
+      
       setActiveSession(active || null);
       
       console.log('Sessions state updated:', {
@@ -134,24 +160,77 @@ export function useStudySessions() {
     try {
       const now = new Date();
       const startTime = new Date(activeSession.start_time);
-      const duration = Math.floor((now.getTime() - startTime.getTime()) / 1000);
+      const currentDuration = Math.floor((now.getTime() - startTime.getTime()) / 1000);
+      const accumulatedDuration = (activeSession.accumulated_duration || 0) + currentDuration;
 
+      // For now, we'll use a simple approach: store pause state in local storage
+      // and update the session with accumulated duration
       const { error } = await supabase
         .from('study_sessions')
         .update({
-          duration,
-          is_active: false,
+          duration: accumulatedDuration,
+          // Store pause info in notes field temporarily (until migration is applied)
+          notes: `PAUSED_AT:${now.toISOString()}_ACCUMULATED:${accumulatedDuration}`,
         })
         .eq('id', activeSession.id);
 
       if (error) throw error;
 
-      setActiveSession(null);
-      await fetchSessions();
-      toast.success('Session paused! Keep up the good work!');
+      // Store pause state in localStorage for immediate UI updates
+      localStorage.setItem(`paused_session_${activeSession.id}`, JSON.stringify({
+        paused_at: now.toISOString(),
+        accumulated_duration: accumulatedDuration,
+      }));
+
+      // Update local state to reflect paused session
+      setActiveSession(prev => prev ? {
+        ...prev,
+        is_paused: true,
+        paused_at: now.toISOString(),
+        accumulated_duration: accumulatedDuration,
+        duration: accumulatedDuration,
+      } : null);
+
+      // Don't call fetchSessions() here as it will override the paused state
+      toast.success('Session paused! Click resume when ready to continue.');
     } catch (error) {
       console.error('Error pausing session:', error);
       toast.error('Failed to pause session');
+    }
+  };
+
+  const resumeSession = async () => {
+    if (!activeSession || !activeSession.is_paused) return;
+
+    try {
+      const now = new Date();
+      
+      const { error } = await supabase
+        .from('study_sessions')
+        .update({
+          start_time: now.toISOString(), // Reset start time for new active period
+          notes: '', // Clear the pause info from notes
+        })
+        .eq('id', activeSession.id);
+
+      if (error) throw error;
+
+      // Remove pause state from localStorage
+      localStorage.removeItem(`paused_session_${activeSession.id}`);
+
+      // Update local state to reflect resumed session
+      setActiveSession(prev => prev ? {
+        ...prev,
+        is_paused: false,
+        paused_at: null,
+        start_time: now.toISOString(),
+      } : null);
+
+      // Don't call fetchSessions() here as it will override the resumed state
+      toast.success('Session resumed! Keep up the great work!');
+    } catch (error) {
+      console.error('Error resuming session:', error);
+      toast.error('Failed to resume session');
     }
   };
 
@@ -266,6 +345,7 @@ export function useStudySessions() {
     startSession,
     stopSession,
     pauseSession,
+    resumeSession,
     addManualSession,
     deleteSession,
     refetch: fetchSessions,

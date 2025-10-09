@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, Square, Clock, Edit3, Plus, Trash2 } from 'lucide-react';
+import { Play, Pause, Square, Clock, Edit3, Plus, Trash2, Coffee, Timer as TimerIcon } from 'lucide-react';
 import { useStudySessions } from '../../hooks/useStudySessions';
 import { useSubjects } from '../../hooks/useSubjects';
+import { useProfile } from '../../hooks/useProfile';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import MotivationalQuotes from '../MotivationalQuotes/MotivationalQuotes';
@@ -14,16 +15,24 @@ const Timer: React.FC = () => {
     startSession,
     stopSession,
     pauseSession,
+    resumeSession,
     addManualSession,
     deleteSession,
   } = useStudySessions();
   const { subjects } = useSubjects();
+  const { profile } = useProfile();
 
   const [selectedSubject, setSelectedSubject] = useState<string>('');
   const [sessionNotes, setSessionNotes] = useState('');
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [currentQuote, setCurrentQuote] = useState<string>('');
+  
+  // Pomodoro state
+  const [pomodoroMode, setPomodoroMode] = useState(false);
+  const [pomodoroSession, setPomodoroSession] = useState(1);
+  const [isBreak, setIsBreak] = useState(false);
+  const [breakType, setBreakType] = useState<'short' | 'long'>('short');
 
   // Manual entry form
   const [manualData, setManualData] = useState({
@@ -59,6 +68,12 @@ const Timer: React.FC = () => {
   const handlePause = () => {
     if (activeSession) {
       pauseSession();
+    }
+  };
+
+  const handleResume = () => {
+    if (activeSession) {
+      resumeSession();
     }
   };
 
@@ -133,6 +148,47 @@ const Timer: React.FC = () => {
             </div>
           )}
 
+          {/* Pomodoro Mode Toggle */}
+          {!activeSession && (
+            <div className="mb-6">
+              <div className="flex items-center justify-between p-4 bg-[var(--color-surface)]/30 rounded-xl border border-[var(--color-border)]">
+                <div className="flex items-center space-x-3">
+                  <TimerIcon className="w-5 h-5 text-[var(--color-primary)]" />
+                  <div>
+                    <h3 className="text-[var(--color-text)] font-medium">Pomodoro Mode</h3>
+                    <p className="text-sm text-[var(--color-textSecondary)]">
+                      {pomodoroMode 
+                        ? `Session ${pomodoroSession}/${profile?.pomodoro_sessions || 4} - ${isBreak ? `${breakType === 'long' ? 'Long' : 'Short'} Break` : 'Study Time'}`
+                        : 'Use your study preferences for structured sessions'
+                      }
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    setPomodoroMode(!pomodoroMode);
+                    if (!pomodoroMode) {
+                      setPomodoroSession(1);
+                      setIsBreak(false);
+                      setBreakType('short');
+                    }
+                  }}
+                  className={`w-12 h-6 rounded-full transition-colors ${
+                    pomodoroMode
+                      ? 'bg-[var(--color-primary)]'
+                      : 'bg-[var(--color-border)]'
+                  }`}
+                >
+                  <div
+                    className={`w-5 h-5 bg-white rounded-full transition-transform ${
+                      pomodoroMode ? 'translate-x-6' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Timer Display */}
           <div className="text-center mb-8">
             {activeSession ? (
@@ -150,6 +206,18 @@ const Timer: React.FC = () => {
             )}
           </div>
 
+          {/* Break Reminder */}
+          {activeSession && pomodoroMode && !isBreak && (
+            <div className="mb-4 p-3 bg-[var(--color-warning)]/20 border border-[var(--color-warning)]/30 rounded-lg">
+              <div className="flex items-center space-x-2 text-[var(--color-warning)]">
+                <Coffee className="w-4 h-4" />
+                <span className="text-sm font-medium">
+                  Break reminder: Take a {breakType === 'long' ? 'long' : 'short'} break after this session
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Timer Controls */}
           <div className="flex justify-center space-x-4 mb-6">
             {!activeSession ? (
@@ -161,8 +229,32 @@ const Timer: React.FC = () => {
                 whileTap={{ scale: 0.95 }}
               >
                 <Play className="w-6 h-6" />
-                <span className="text-lg font-semibold">Start Session</span>
+                <span className="text-lg font-semibold">
+                  {pomodoroMode ? 'Start Pomodoro' : 'Start Session'}
+                </span>
               </motion.button>
+            ) : activeSession?.is_paused ? (
+              <>
+                <motion.button
+                  onClick={handleResume}
+                  className="flex items-center space-x-2 bg-[var(--color-success)] text-white px-6 py-3 rounded-xl hover:shadow-lg transition-all duration-200"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Play className="w-5 h-5" />
+                  <span>Resume</span>
+                </motion.button>
+                
+                <motion.button
+                  onClick={() => setShowNotes(true)}
+                  className="flex items-center space-x-2 bg-[var(--color-error)] text-white px-6 py-3 rounded-xl hover:shadow-lg transition-all duration-200"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Square className="w-5 h-5" />
+                  <span>Stop</span>
+                </motion.button>
+              </>
             ) : (
               <>
                 <motion.button
@@ -372,15 +464,22 @@ const ActiveTimer: React.FC<{ session: any }> = ({ session }) => {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
+    if (session.is_paused) {
+      // If paused, show accumulated time
+      setElapsed(session.accumulated_duration || 0);
+      return;
+    }
+
     const interval = setInterval(() => {
       const now = new Date().getTime();
       const start = new Date(session.start_time).getTime();
-      const diff = Math.floor((now - start) / 1000);
-      setElapsed(diff);
+      const currentDuration = Math.floor((now - start) / 1000);
+      const totalElapsed = (session.accumulated_duration || 0) + currentDuration;
+      setElapsed(totalElapsed);
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [session.start_time]);
+  }, [session.start_time, session.is_paused, session.accumulated_duration]);
 
   const hours = Math.floor(elapsed / 3600);
   const minutes = Math.floor((elapsed % 3600) / 60);
@@ -390,11 +489,20 @@ const ActiveTimer: React.FC<{ session: any }> = ({ session }) => {
     <motion.div
       initial={{ scale: 0.9 }}
       animate={{ scale: 1 }}
-      className="text-6xl font-mono font-bold text-[var(--color-primary)] mb-4"
+      className={`text-6xl font-mono font-bold mb-4 ${
+        session.is_paused 
+          ? 'text-[var(--color-warning)]' 
+          : 'text-[var(--color-primary)]'
+      }`}
     >
       {hours > 0 && `${hours.toString().padStart(2, '0')}:`}
       {minutes.toString().padStart(2, '0')}:
       {seconds.toString().padStart(2, '0')}
+      {session.is_paused && (
+        <span className="text-2xl ml-2 text-[var(--color-textSecondary)]">
+          (Paused)
+        </span>
+      )}
     </motion.div>
   );
 };

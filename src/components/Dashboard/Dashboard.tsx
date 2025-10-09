@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Plus, Clock, Target, TrendingUp, Edit3, Trash2 } from 'lucide-react';
+import { Play, Plus, Clock, Target, TrendingUp, Edit3, Trash2, CheckCircle } from 'lucide-react';
 import { useStudySessions } from '../../hooks/useStudySessions';
 import { useSubjects } from '../../hooks/useSubjects';
 import { useAuth } from '../../contexts/AuthContext';
-import { startOfDay, subDays } from 'date-fns';
+import { useProfile } from '../../hooks/useProfile';
+import { startOfDay, subDays, isSameDay } from 'date-fns';
 import toast from 'react-hot-toast';
 
 const motivationalQuotes = [
@@ -19,6 +20,7 @@ const Dashboard: React.FC = () => {
   const { sessions, activeSession, startSession } = useStudySessions();
   const { subjects, addSubject, updateSubject, deleteSubject } = useSubjects();
   const { user } = useAuth();
+  const { profile } = useProfile();
   const [currentQuote, setCurrentQuote] = useState(0);
   const [showAddSubject, setShowAddSubject] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
@@ -95,6 +97,16 @@ const Dashboard: React.FC = () => {
     return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
   };
 
+  // Calculate today's study time and goal progress
+  const todaySessionsForGoal = sessions.filter(session => 
+    isSameDay(new Date(session.start_time), new Date())
+  );
+  const todayStudyTime = todaySessionsForGoal.reduce((total, session) => total + session.duration, 0);
+  const dailyGoalMinutes = profile?.daily_goal_minutes || 120;
+  const dailyGoalSeconds = dailyGoalMinutes * 60;
+  const goalProgress = Math.min((todayStudyTime / dailyGoalSeconds) * 100, 100);
+  const isGoalAchieved = todayStudyTime >= dailyGoalSeconds;
+
   return (
     <div className="p-6 space-y-8">
       {/* Header */}
@@ -120,7 +132,7 @@ const Dashboard: React.FC = () => {
       </motion.div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           icon={Clock}
           title="Today's Study Time"
@@ -139,6 +151,52 @@ const Dashboard: React.FC = () => {
           value={`${streak} days`}
           color="success"
         />
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className={`bg-gradient-to-br from-[var(--color-surface)]/60 to-[var(--color-background)]/40 backdrop-blur-lg border border-[var(--color-border)] rounded-2xl p-6 ${
+            isGoalAchieved ? 'ring-2 ring-[var(--color-success)]' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center space-x-3">
+              <div className={`p-3 rounded-xl ${
+                isGoalAchieved 
+                  ? 'bg-[var(--color-success)]/20 text-[var(--color-success)]' 
+                  : 'bg-[var(--color-primary)]/20 text-[var(--color-primary)]'
+              }`}>
+                {isGoalAchieved ? <CheckCircle className="w-6 h-6" /> : <Target className="w-6 h-6" />}
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-[var(--color-text)]">Daily Goal</h3>
+                <p className="text-sm text-[var(--color-textSecondary)]">
+                  {formatDuration(todayStudyTime)} / {dailyGoalMinutes}m
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-[var(--color-textSecondary)]">Progress</span>
+              <span className={`font-medium ${isGoalAchieved ? 'text-[var(--color-success)]' : 'text-[var(--color-primary)]'}`}>
+                {Math.round(goalProgress)}%
+              </span>
+            </div>
+            <div className="w-full bg-[var(--color-border)] rounded-full h-2">
+              <div
+                className={`h-2 rounded-full transition-all duration-500 ${
+                  isGoalAchieved ? 'bg-[var(--color-success)]' : 'bg-[var(--color-primary)]'
+                }`}
+                style={{ width: `${goalProgress}%` }}
+              />
+            </div>
+            {isGoalAchieved && (
+              <p className="text-sm text-[var(--color-success)] font-medium text-center">
+                🎉 Goal achieved!
+              </p>
+            )}
+          </div>
+        </motion.div>
       </div>
 
       {/* Active Session */}
@@ -146,22 +204,35 @@ const Dashboard: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="bg-gradient-to-r from-[var(--color-primary)]/10 to-[var(--color-accent)]/10 backdrop-blur-sm border-2 border-[var(--color-primary)]/30 rounded-2xl p-6"
+          className={`bg-gradient-to-r backdrop-blur-sm border-2 rounded-2xl p-6 ${
+            activeSession.is_paused
+              ? 'from-[var(--color-warning)]/10 to-[var(--color-warning)]/5 border-[var(--color-warning)]/30'
+              : 'from-[var(--color-primary)]/10 to-[var(--color-accent)]/10 border-[var(--color-primary)]/30'
+          }`}
         >
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-xl font-semibold text-[var(--color-text)] mb-2">
-                📚 Active Study Session
+                {activeSession.is_paused ? '⏸️ Paused Study Session' : '📚 Active Study Session'}
               </h3>
               <p className="text-[var(--color-textSecondary)]">
-                You're currently studying! Keep up the great work!
+                {activeSession.is_paused 
+                  ? 'Your session is paused. Click resume when ready to continue!'
+                  : 'You\'re currently studying! Keep up the great work!'
+                }
               </p>
             </div>
             <div className="text-right">
-              <div className="text-3xl font-bold text-[var(--color-primary)]">
-                <LiveTimer startTime={activeSession.start_time} />
+              <div className={`text-3xl font-bold ${
+                activeSession.is_paused 
+                  ? 'text-[var(--color-warning)]' 
+                  : 'text-[var(--color-primary)]'
+              }`}>
+                <LiveTimer startTime={activeSession.start_time} isPaused={activeSession.is_paused} accumulatedDuration={activeSession.accumulated_duration} />
               </div>
-              <p className="text-sm text-[var(--color-textSecondary)]">Time elapsed</p>
+              <p className="text-sm text-[var(--color-textSecondary)]">
+                {activeSession.is_paused ? 'Total time' : 'Time elapsed'}
+              </p>
             </div>
           </div>
         </motion.div>
@@ -387,19 +458,30 @@ const StatCard: React.FC<{
   </motion.div>
 );
 
-const LiveTimer: React.FC<{ startTime: string }> = ({ startTime }) => {
+const LiveTimer: React.FC<{ 
+  startTime: string; 
+  isPaused?: boolean; 
+  accumulatedDuration?: number; 
+}> = ({ startTime, isPaused = false, accumulatedDuration = 0 }) => {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
+    if (isPaused) {
+      // If paused, show accumulated time
+      setElapsed(accumulatedDuration);
+      return;
+    }
+
     const interval = setInterval(() => {
       const now = new Date().getTime();
       const start = new Date(startTime).getTime();
-      const diff = Math.floor((now - start) / 1000);
-      setElapsed(diff);
+      const currentDuration = Math.floor((now - start) / 1000);
+      const totalElapsed = accumulatedDuration + currentDuration;
+      setElapsed(totalElapsed);
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [startTime]);
+  }, [startTime, isPaused, accumulatedDuration]);
 
   const hours = Math.floor(elapsed / 3600);
   const minutes = Math.floor((elapsed % 3600) / 60);

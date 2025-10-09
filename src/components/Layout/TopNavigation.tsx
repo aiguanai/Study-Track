@@ -8,6 +8,7 @@ import {
   BookOpen, 
   Settings, 
   CheckSquare,
+  Calendar,
   User,
   Palette,
   LogOut,
@@ -15,10 +16,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useProfile } from '../../hooks/useProfile';
 
 const TopNavigation: React.FC = () => {
   const { user, signOut } = useAuth();
   const { theme, setTheme, themes } = useTheme();
+  const { profile } = useProfile();
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showThemeDropdown, setShowThemeDropdown] = useState(false);
 
@@ -26,9 +29,9 @@ const TopNavigation: React.FC = () => {
     { id: 'dashboard', icon: Home, label: 'Dashboard', path: '/dashboard' },
     { id: 'timer', icon: Timer, label: 'Timer', path: '/timer' },
     { id: 'todos', icon: CheckSquare, label: 'Todos', path: '/todos' },
+    { id: 'calendar', icon: Calendar, label: 'Calendar', path: '/calendar' },
     { id: 'analytics', icon: BarChart3, label: 'Analytics', path: '/analytics' },
     { id: 'journal', icon: BookOpen, label: 'Journal', path: '/journal' },
-    { id: 'settings', icon: Settings, label: 'Settings', path: '/settings' },
   ];
 
   const handleThemeChange = (newTheme: string) => {
@@ -91,12 +94,24 @@ const TopNavigation: React.FC = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
-            <div className="w-8 h-8 bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] rounded-full flex items-center justify-center">
+            {profile?.avatar_url ? (
+              <img 
+                src={profile.avatar_url} 
+                alt="Profile" 
+                className="w-8 h-8 rounded-full object-cover border-2 border-[var(--color-border)]"
+                onError={(e) => {
+                  // Fallback to default avatar if image fails to load
+                  e.currentTarget.style.display = 'none';
+                  e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                }}
+              />
+            ) : null}
+            <div className={`w-8 h-8 bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] rounded-full flex items-center justify-center ${profile?.avatar_url ? 'hidden' : ''}`}>
               <User className="w-4 h-4 text-white" />
             </div>
             <div className="hidden sm:block text-left">
               <p className="text-sm font-medium text-[var(--color-text)]">
-                {user?.user_metadata?.full_name || 'User'}
+                {profile?.full_name || user?.user_metadata?.full_name || 'User'}
               </p>
               <p className="text-xs text-[var(--color-textSecondary)]">
                 {user?.email}
